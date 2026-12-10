@@ -19,6 +19,7 @@ type Residual struct {
 
 func Lookup(app types.Application, config types.Config) ([]Residual, error) {
 	roots := lookupRoots(app, config)
+	excludes := expandExcludes(config)
 
 	targets := []string{app.Name}
 	if app.Source == "flatpak" && app.ID != "" {
@@ -39,6 +40,14 @@ func Lookup(app types.Application, config types.Config) ([]Residual, error) {
 
 			// Root itu sendiri tidak perlu dimasukkan.
 			if path == root.Path {
+				return nil
+			}
+
+			// Lewati seluruh pohon direktori yang termasuk dalam daftar exclude.
+			if isExcluded(path, excludes) {
+				if entry.IsDir() {
+					return filepath.SkipDir
+				}
 				return nil
 			}
 
@@ -147,5 +156,30 @@ func matches(entry string, targetApp string) bool {
 		return true
 	}
 
+	return false
+}
+
+// expandExcludes mengembalikan daftar jalur exclude yang sudah diperluas (~ dan $HOME).
+func expandExcludes(config types.Config) []string {
+	var result []string
+	for _, p := range config.Lookup.Exclude {
+		expanded := utils.ExpandHome(p)
+		if expanded != "" {
+			result = append(result, expanded)
+		}
+	}
+	return result
+}
+
+// isExcluded mengembalikan true jika path berada di dalam salah satu jalur exclude.
+func isExcluded(path string, excludes []string) bool {
+	for _, excl := range excludes {
+		if excl == "" {
+			continue
+		}
+		if path == excl || strings.HasPrefix(path, excl+string(os.PathSeparator)) {
+			return true
+		}
+	}
 	return false
 }

@@ -138,6 +138,7 @@ paths = [
 | `lookup.paths` | array of tables | Global residual search roots, used for every source. |
 | `lookup.paths[].path` | string | Directory to inspect for residual files. |
 | `lookup.paths[].category` | string | Label shown in the residual selection UI. |
+| `lookup.exclude` | array of strings | Paths to skip entirely during residual search (e.g. plugin directories). |
 | `lookup.flatpak.paths` | array of tables | Additional search roots for Flatpak applications. |
 | `lookup.appimage.paths` | array of tables | Additional search roots for AppImage applications. |
 

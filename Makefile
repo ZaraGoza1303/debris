@@ -27,6 +27,10 @@ paths = [
   { path = "$(HOME)/.cache", category = "Cache" },
   { path = "$(HOME)/.local/state", category = "Application State" }
 ]
+exclude = [
+  "$(HOME)/.local/share/nvim",
+  "$(HOME)/.config/nvim",
+]
 
 [lookup.flatpak]
 paths = [

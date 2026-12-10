@@ -14,6 +14,7 @@ type SearchRoot struct {
 
 type Lookup struct {
 	Paths    []SearchRoot   `toml:"paths"`
+	Exclude  []string       `toml:"exclude"`
 	AppImage AppImageLookup `toml:"appimage"`
 	Flatpak  FlatpakLookup  `toml:"flatpak"`
 }
