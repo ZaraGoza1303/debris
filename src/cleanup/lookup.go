@@ -17,7 +17,7 @@ type Residual struct {
 	IsDir    bool
 }
 
-func Lookup(app types.Application, config types.Config) ([]Residual, error) {
+func Lookup(app types.Application, config types.Config, ownedFiles []string) ([]Residual, error) {
 	roots := lookupRoots(app, config)
 	excludes := expandExcludes(config)
 
@@ -38,12 +38,12 @@ func Lookup(app types.Application, config types.Config) ([]Residual, error) {
 				return err
 			}
 
-			// Root itu sendiri tidak perlu dimasukkan.
+			// Skip the root directory itself.
 			if path == root.Path {
 				return nil
 			}
 
-			// Lewati seluruh pohon direktori yang termasuk dalam daftar exclude.
+			// Skip entire directory trees listed in the exclude config.
 			if isExcluded(path, excludes) {
 				if entry.IsDir() {
 					return filepath.SkipDir
@@ -51,12 +51,19 @@ func Lookup(app types.Application, config types.Config) ([]Residual, error) {
 				return nil
 			}
 
-			// Symlink tidak diikuti.
+			// Do not follow symlinks.
 			if entry.Type()&os.ModeSymlink != 0 {
 				return nil
 			}
 
 			if !matchesAny(entry.Name(), targets) {
+				return nil
+			}
+
+			// Only keep residuals under a path owned by the package.
+			// Prevents unrelated folders with the same name from being
+			// reported as leftovers.
+			if len(ownedFiles) > 0 && !isOwned(path, ownedFiles) {
 				return nil
 			}
 
@@ -71,7 +78,7 @@ func Lookup(app types.Application, config types.Config) ([]Residual, error) {
 				IsDir:    entry.IsDir(),
 			})
 
-			// Kalau direktori cocok, isinya tidak perlu didaftarkan satu per satu.
+			// If a directory matches, do not walk its contents individually.
 			if entry.IsDir() {
 				return filepath.SkipDir
 			}
@@ -85,6 +92,19 @@ func Lookup(app types.Application, config types.Config) ([]Residual, error) {
 	}
 
 	return results, nil
+}
+
+// isOwned returns true if path is located under any of the ownedFiles paths.
+func isOwned(path string, ownedFiles []string) bool {
+	for _, owned := range ownedFiles {
+		if owned == "" {
+			continue
+		}
+		if path == owned || strings.HasPrefix(path, owned+string(os.PathSeparator)) {
+			return true
+		}
+	}
+	return false
 }
 
 func lookupRoots(app types.Application, config types.Config) []types.SearchRoot {

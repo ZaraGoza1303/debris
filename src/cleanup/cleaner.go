@@ -5,8 +5,8 @@ import (
 	"fmt"
 )
 
-func Cleaner(app types.Application, config types.Config) (string, error) {
-	residuals, err := Lookup(app, config)
+func Cleaner(app types.Application, config types.Config, ownedFiles []string) (string, error) {
+	residuals, err := Lookup(app, config, ownedFiles)
 	if err != nil {
 		return "", err
 	}

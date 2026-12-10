@@ -32,6 +32,29 @@ func uninstaller(app types.Application, config types.Config) error {
 
 }
 
+// GetOwnedFiles mengembalikan daftar path yang dimiliki paket berdasarkan sumbernya.
+func GetOwnedFiles(app types.Application, config types.Config) ([]string, error) {
+	switch app.Source {
+	case "pacman":
+		return OwnedFilesPacman(app)
+
+	case "apt":
+		return OwnedFilesApt(app)
+
+	case "dnf":
+		return OwnedFilesDnf(app)
+
+	case "flatpak":
+		return OwnedFilesFlatpak(app)
+
+	case "AppImage":
+		return OwnedFilesAppImage(app, config)
+
+	default:
+		return nil, nil
+	}
+}
+
 func beginUninstall(apps []types.Application) (selectedApp types.Application, err error) {
 	var options []huh.Option[types.Application]
 
@@ -97,7 +120,12 @@ func HandleUninstall(apps []types.Application, config types.Config) {
 	}
 	fmt.Printf("\nSuccessfully uninstalled: %s\n\n", selected.Name)
 
-	output, err := cleanup.Cleaner(selected, config)
+	ownedFiles, err := GetOwnedFiles(selected, config)
+	if err != nil {
+		fmt.Println("Failed to get owned files: ", err)
+	}
+
+	output, err := cleanup.Cleaner(selected, config, ownedFiles)
 	if err != nil {
 		fmt.Println("Failed to clean residuals files: ", err)
 	}

@@ -21,3 +21,12 @@ func UninstallAppImage(app types.Application, config types.Config) error {
 
 	return cmd.Run()
 }
+
+func OwnedFilesAppImage(app types.Application, config types.Config) ([]string, error) {
+	filePath, err := scanner.FindFilePathAppImage(app.Name, config)
+	if err != nil {
+		return nil, err
+	}
+
+	return []string{filePath}, nil
+}
