@@ -114,16 +114,17 @@ func HandleUninstall(apps []types.Application, config types.Config) {
 		return
 	}
 
+	// Collect owned files before uninstall.
+	ownedFiles, err := GetOwnedFiles(selected, config)
+	if err != nil {
+		fmt.Println("Failed to get owned files: ", err)
+	}
+
 	if err := uninstaller(selected, config); err != nil {
 		fmt.Println("Uninstall Failed: ", err)
 		return
 	}
 	fmt.Printf("\nSuccessfully uninstalled: %s\n\n", selected.Name)
-
-	ownedFiles, err := GetOwnedFiles(selected, config)
-	if err != nil {
-		fmt.Println("Failed to get owned files: ", err)
-	}
 
 	output, err := cleanup.Cleaner(selected, config, ownedFiles)
 	if err != nil {

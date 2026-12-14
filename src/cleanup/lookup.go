@@ -26,49 +26,49 @@ func Lookup(app types.Application, config types.Config, ownedFiles []string) ([]
 		targets = append(targets, app.ID)
 	}
 
+	// Only filter by ownership when the package owns paths inside a scanned root.
+	checkOwnership := len(ownedFiles) > 0 && ownershipInRoots(ownedFiles, roots)
+
 	var results []Residual
 	seen := make(map[string]bool)
 
 	for _, root := range roots {
-		err := filepath.WalkDir(root.Path, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
-					return nil
-				}
-				return err
-			}
+		if isExcluded(root.Path, excludes) {
+			continue
+		}
 
-			// Skip the root directory itself.
-			if path == root.Path {
-				return nil
+		// Only check direct children; deeper entries usually belong to other apps.
+		entries, err := os.ReadDir(root.Path)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
+				continue
 			}
+			return nil, err
+		}
 
-			// Skip entire directory trees listed in the exclude config.
+		for _, entry := range entries {
+			path := filepath.Join(root.Path, entry.Name())
+
 			if isExcluded(path, excludes) {
-				if entry.IsDir() {
-					return filepath.SkipDir
-				}
-				return nil
+				continue
 			}
 
 			// Do not follow symlinks.
 			if entry.Type()&os.ModeSymlink != 0 {
-				return nil
+				continue
 			}
 
 			if !matchesAny(entry.Name(), targets) {
-				return nil
+				continue
 			}
 
-			// Only keep residuals under a path owned by the package.
-			// Prevents unrelated folders with the same name from being
-			// reported as leftovers.
-			if len(ownedFiles) > 0 && !isOwned(path, ownedFiles) {
-				return nil
+			// Require the match to be under an owned path.
+			if checkOwnership && !isOwned(path, ownedFiles) {
+				continue
 			}
 
 			if seen[path] {
-				return nil
+				continue
 			}
 			seen[path] = true
 
@@ -77,24 +77,13 @@ func Lookup(app types.Application, config types.Config, ownedFiles []string) ([]
 				Category: root.Category,
 				IsDir:    entry.IsDir(),
 			})
-
-			// If a directory matches, do not walk its contents individually.
-			if entry.IsDir() {
-				return filepath.SkipDir
-			}
-
-			return nil
-		})
-
-		if err != nil {
-			return nil, err
 		}
 	}
 
 	return results, nil
 }
 
-// isOwned returns true if path is located under any of the ownedFiles paths.
+// isOwned reports whether path is under any owned path.
 func isOwned(path string, ownedFiles []string) bool {
 	for _, owned := range ownedFiles {
 		if owned == "" {
@@ -102,6 +91,21 @@ func isOwned(path string, ownedFiles []string) bool {
 		}
 		if path == owned || strings.HasPrefix(path, owned+string(os.PathSeparator)) {
 			return true
+		}
+	}
+	return false
+}
+
+// ownershipInRoots reports whether any owned path is inside a root.
+func ownershipInRoots(ownedFiles []string, roots []types.SearchRoot) bool {
+	for _, owned := range ownedFiles {
+		if owned == "" {
+			continue
+		}
+		for _, root := range roots {
+			if owned == root.Path || strings.HasPrefix(owned, root.Path+string(os.PathSeparator)) {
+				return true
+			}
 		}
 	}
 	return false

@@ -37,7 +37,6 @@ func OwnedFilesPacman(app types.Application) ([]string, error) {
 			continue
 		}
 
-		// Format pacman -Ql: "package /path/to/file"
 		files = append(files, fields[1])
 	}
 
